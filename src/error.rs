@@ -29,6 +29,9 @@ pub enum RejectReason {
     ServerFull,
     NoCertificate,
     AuthenticatorFail,
+    /// The server takes no new connections at the moment, e.g. while its database is read-only
+    /// (Mumble 1.6 and newer).
+    NoNewConnections,
     Unknown(i32),
 }
 
@@ -48,6 +51,7 @@ impl RejectReason {
             Ok(T::ServerFull) => Self::ServerFull,
             Ok(T::NoCertificate) => Self::NoCertificate,
             Ok(T::AuthenticatorFail) => Self::AuthenticatorFail,
+            Ok(T::NoNewConnections) => Self::NoNewConnections,
             Err(_) => Self::Unknown(value),
         }
     }
@@ -201,6 +205,11 @@ mod tests {
         assert_eq!(
             RejectReason::from_wire(Some(5)),
             RejectReason::UsernameInUse
+        );
+        // Added with Mumble 1.6.
+        assert_eq!(
+            RejectReason::from_wire(Some(9)),
+            RejectReason::NoNewConnections
         );
         assert_eq!(RejectReason::from_wire(Some(99)), RejectReason::Unknown(99));
     }

@@ -4,6 +4,16 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-01
+
+### Added
+
+- Mumble 1.6 protocol additions, from `src/Mumble.proto` of Mumble's `1.6.x` branch: `RejectReason::NoNewConnections` (a server that takes no new connections), the `ban_certificate` and `ban_ip` fields of `proto::UserRemove`, and the rolling packet statistics in `proto::UserStats` (`rolling_stats`, `proto::user_stats::RollingStats`). `Handle::remove_user` sends neither ban field, which a 1.6 server treats as a ban on certificate and address, as before.
+
+### Changed
+
+- **Breaking:** the additions above extend public types. Code that matches `RejectReason` or `proto::reject::RejectType` without a wildcard arm, or builds `proto::UserRemove` or `proto::UserStats` without `..Default::default()`, has to be adjusted.
+
 ## [0.1.0] - 2026-11-14
 
 First release.
