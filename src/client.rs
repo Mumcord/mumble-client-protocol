@@ -1493,6 +1493,10 @@ impl Handle {
             actor: None,
             reason: reason.filter(|r| !r.is_empty()).map(|r| r.to_owned()),
             ban: Some(ban),
+            // Left out on purpose: a Mumble 1.6 server treats a ban that names neither method as
+            // a ban on certificate and address, which is what every older server does anyway.
+            ban_certificate: None,
+            ban_ip: None,
         };
         self.send(Frame::from_message(MessageType::UserRemove, &m))
     }
