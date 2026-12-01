@@ -16,14 +16,14 @@ The client side of the [Mumble](https://www.mumble.info/) voice chat protocol in
 
 Licence: `MIT OR Apache-2.0`. Minimum Rust version: 1.90.
 
-> **Status: 0.1.** The interface may still change before 1.0; changes are listed in the
+> **Status: 0.2.** The interface may still change before 1.0; changes are listed in the
 > [changelog](CHANGELOG.md).
 
 ## Quick start
 
 ```toml
 [dependencies]
-mumble-client-protocol = "0.1"
+mumble-client-protocol = "0.2"
 tokio = { version = "1", features = ["full"] }
 ```
 
