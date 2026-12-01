@@ -7,7 +7,7 @@ Requires Docker with compose, `openssl` and `sqlite3` on the host.
 
 ## Start and stop
 
-    testenv/up.sh                 # all four servers
+    testenv/up.sh                 # all five servers
     testenv/up.sh v15 v14         # only some of them
     testenv/down.sh               # stop; add --purge to delete their data too
 
@@ -17,6 +17,7 @@ Requires Docker with compose, `openssl` and `sqlite3` on the host.
 | `v14` | Mumble 1.4.230 | 64739 |
 | `v13` | Mumble 1.3 (Debian bullseye `mumble-server` package, built locally on first start) | 64740 |
 | `limit` | Mumble 1.5.735 with channel listening disabled | 64741 |
+| `v16` | Mumble 1.6.1001 | 64742 |
 
 On first use `up.sh` creates:
 
@@ -43,7 +44,7 @@ Two optional variables move the servers, for example when the default ports are 
     MUMBLE_PORT_BASE=65100 MUMBLE_LIVE=1 cargo test --tests -- --ignored --test-threads=1
     MUMBLE_PROJECT=mine testenv/down.sh
 
-- `MUMBLE_PORT_BASE` (default 64738): port of `v15`; `v14`, `v13` and `limit` follow at +1 to +3.
+- `MUMBLE_PORT_BASE` (default 64738): port of `v15`; `v14`, `v13`, `limit` and `v16` follow at +1 to +4.
 - `MUMBLE_PROJECT` (default `mcp-testenv`): compose project name. Each project keeps its data in
   `testenv/data/<project>/`.
 

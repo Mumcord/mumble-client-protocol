@@ -74,7 +74,7 @@ render them as HTML.
 ## Compatibility
 
 Works with standard, unmodified Mumble servers (murmur / mumble-server) and needs nothing on the
-server side. The live tests run against Mumble 1.5, 1.4 and 1.3 servers. Features that need a
+server side. The live tests run against Mumble 1.6, 1.5, 1.4 and 1.3 servers. Features that need a
 newer server (for example channel listening or plugin data) are refused with an error on older
 ones instead of being sent.
 

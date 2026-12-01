@@ -4,6 +4,10 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Added
+
+- A Mumble 1.6 server (`v16`) in `testenv/` for the live tests.
+
 ## [0.2.0] - 2026-12-01
 
 ### Added

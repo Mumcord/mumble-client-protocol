@@ -18,6 +18,12 @@ x-mumble: &mumble
     MUMBLE_CONFIG_AUTOBANATTEMPTS: "0"   # tests reconnect often; never ban them
 
 services:
+  # Mumble 1.6 added the separate certificate and address bans of UserRemove.
+  v16:
+    <<: *mumble
+    image: mumblevoip/mumble-server:v1.6.1001-0
+    ports: ["${PORT_V16:-64742}:64738/tcp", "${PORT_V16:-64742}:64738/udp"]
+    volumes: ["./${DATA_ROOT}/v16:/data", "./certs:/certs:ro"]
   v15:
     <<: *mumble
     image: mumblevoip/mumble-server:v1.5.735
