@@ -16,7 +16,9 @@ use tokio::sync::{Notify, mpsc, oneshot, watch};
 use tokio_rustls::TlsConnector;
 use tokio_rustls::client::TlsStream;
 
-use crate::error::{CommandError, ConnectError, PermissionDenied, ProtocolError, RejectReason};
+use crate::error::{
+    CommandError, ConnectError, PermissionDenied, ProtocolError, RejectReason, UserRemoveError,
+};
 use crate::framing::{self, Frame, MessageType};
 use crate::proto;
 use crate::ratelimit::{self, LOW_PRIORITY_MAX_WAIT, LeakyBucket, Limit};
@@ -1501,6 +1503,41 @@ impl Handle {
         self.send(Frame::from_message(MessageType::UserRemove, &m))
     }
 
+    /// Removes a person from the server with the message as given, which is the way to ban by
+    /// certificate or by address alone on a Mumble 1.6 server. `m.session` names the person;
+    /// permissions and the resulting events are those of [`Handle::remove_user`], which stays the
+    /// short form for a kick or a ban on both.
+    ///
+    /// What a Mumble 1.6 server does with `ban == Some(true)` (`msgUserRemove` in Mumble's
+    /// `src/murmur/Messages.cpp`):
+    ///
+    /// - `ban_certificate` and `ban_ip` each count as true when they are left out, so `None` and
+    ///   `Some(true)` mean the same.
+    /// - With both `Some(false)` the server drops the whole message: no ban and no kick, and
+    ///   nothing tells the sender. This function refuses that message with
+    ///   [`UserRemoveError::NoBanMethod`] instead of sending it.
+    /// - A person without a certificate cannot be banned by certificate. A certificate-only ban
+    ///   of such a person is dropped in the same silent way, and the client cannot rule it out,
+    ///   so the caller should check that the person has a certificate first
+    ///   ([`User::cert_hash`], as far as the server shows it) or watch for
+    ///   [`Event::UserRemoved`].
+    /// - The entry of a certificate-only ban holds no address, but mumble-server 1.6.1001 leaves
+    ///   its address and prefix length unset and reports arbitrary values for them in the ban
+    ///   list, so a client should not show them when the prefix length is out of range.
+    /// - The entry is written without an end, like every ban through this message; a chosen
+    ///   length needs the ban list ([`Handle::send_ban_list`]).
+    ///
+    /// Servers before 1.6 do not know the two fields and ban on certificate and address
+    /// whatever they say. A caller that offers a single method should therefore check
+    /// [`Handle::server_version`] first. Without `ban == Some(true)` the message is a kick and
+    /// every server ignores both fields.
+    pub fn send_user_remove(&self, m: proto::UserRemove) -> Result<(), UserRemoveError> {
+        if m.ban == Some(true) && m.ban_certificate == Some(false) && m.ban_ip == Some(false) {
+            return Err(UserRemoveError::NoBanMethod);
+        }
+        Ok(self.send(Frame::from_message(MessageType::UserRemove, &m))?)
+    }
+
     /// Asks the server for its ban list; the answer arrives as [`Event::BanList`].
     /// Standard servers answer only users with the Ban permission in the root channel, so a
     /// refusal arrives as [`Event::PermissionDenied`].
@@ -1715,6 +1752,92 @@ mod tests {
         };
         assert_eq!(frame.kind, MessageType::Acl as u16);
         assert_eq!(proto::Acl::decode(frame.payload).expect("decode"), acl);
+    }
+
+    fn queued_user_remove(m: proto::UserRemove) -> Result<Option<Frame>, UserRemoveError> {
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        let handle = Handle {
+            tx,
+            shared: test_shared(ServerState::default()),
+        };
+        handle.send_user_remove(m)?;
+        Ok(match rx.try_recv() {
+            Ok(Outgoing::Frame(frame)) => Some(frame),
+            _ => None,
+        })
+    }
+
+    #[test]
+    fn send_user_remove_sends_the_ban_methods_as_given() {
+        for (ban_certificate, ban_ip) in [
+            (Some(true), Some(false)),
+            (Some(false), Some(true)),
+            (Some(true), Some(true)),
+            (None, Some(false)),
+            (Some(false), None),
+            (None, None),
+        ] {
+            let m = proto::UserRemove {
+                session: 7,
+                reason: Some("spam".to_owned()),
+                ban: Some(true),
+                ban_certificate,
+                ban_ip,
+                ..Default::default()
+            };
+            let frame = queued_user_remove(m.clone())
+                .expect("sent")
+                .expect("a frame");
+            assert_eq!(frame.kind, MessageType::UserRemove as u16);
+            assert_eq!(proto::UserRemove::decode(frame.payload).expect("decode"), m);
+        }
+    }
+
+    /// The field numbers are what a Mumble 1.6 server reads: `ban_certificate` is 5, `ban_ip` 6.
+    #[test]
+    fn send_user_remove_writes_the_fields_of_mumble_1_6() {
+        let frame = queued_user_remove(proto::UserRemove {
+            session: 7,
+            ban: Some(true),
+            ban_certificate: Some(true),
+            ban_ip: Some(false),
+            ..Default::default()
+        })
+        .expect("sent")
+        .expect("a frame");
+        assert_eq!(frame.payload.as_ref(), [0x08, 7, 0x20, 1, 0x28, 1, 0x30, 0]);
+    }
+
+    #[test]
+    fn send_user_remove_refuses_a_ban_without_a_method() {
+        let none = proto::UserRemove {
+            session: 7,
+            ban: Some(true),
+            ban_certificate: Some(false),
+            ban_ip: Some(false),
+            ..Default::default()
+        };
+        assert_eq!(
+            queued_user_remove(none.clone()),
+            Err(UserRemoveError::NoBanMethod)
+        );
+        // A kick ignores both fields on every server, so it goes out.
+        let kick = proto::UserRemove { ban: None, ..none };
+        assert!(queued_user_remove(kick).expect("sent").is_some());
+    }
+
+    #[test]
+    fn send_user_remove_needs_a_connection() {
+        let (tx, _rx) = mpsc::unbounded_channel();
+        let handle = Handle {
+            tx,
+            shared: test_shared(ServerState::default()),
+        };
+        handle.shared.connected.store(false, Ordering::Release);
+        assert_eq!(
+            handle.send_user_remove(proto::UserRemove::default()),
+            Err(UserRemoveError::Command(CommandError::NotConnected))
+        );
     }
 
     fn test_shared(state: ServerState) -> Arc<Shared> {

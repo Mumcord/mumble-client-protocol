@@ -6,7 +6,8 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ### Added
 
-- A Mumble 1.6 server (`v16`) in `testenv/` for the live tests.
+- `Handle::send_user_remove` sends a `proto::UserRemove` as given, so a client can ban by certificate or by address alone on a Mumble 1.6 server (`ban_certificate`, `ban_ip`). A ban that switches off both methods is refused with the new `UserRemoveError::NoBanMethod`, because a 1.6 server drops it without a ban or a kick. `Handle::remove_user` is unchanged.
+- A Mumble 1.6 server (`v16`) in `testenv/` for the live tests, with a live test of the two single-method bans.
 
 ## [0.2.0] - 2026-12-01
 
