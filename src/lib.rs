@@ -28,6 +28,7 @@ pub use client::{
 };
 pub use error::{
     CommandError, ConnectError, DenyKind, PermissionDenied, ProtocolError, RejectReason,
+    UserRemoveError,
 };
 pub use query::{
     LEGACY_ANSWER_LEN, LEGACY_QUERY_LEN, QueryAnswer, decode_answer, encode_legacy_query,

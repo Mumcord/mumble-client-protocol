@@ -99,6 +99,19 @@ pub enum CommandError {
     },
 }
 
+/// A `UserRemove` could not be sent (`Handle::send_user_remove`).
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
+pub enum UserRemoveError {
+    /// The message asks for a ban and switches off both the certificate and the address. A
+    /// Mumble 1.6 server drops such a message without a ban or a kick, while an older server
+    /// bans on both, so it is never sent.
+    #[error("a ban needs the certificate, the address or both")]
+    NoBanMethod,
+    #[error(transparent)]
+    Command(#[from] CommandError),
+}
+
 /// Kind of a server denial (`PermissionDenied` message).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DenyKind {

@@ -12,6 +12,13 @@
 //!   the client chose, while `UserRemove ban = true` uses the server's default length;
 //! - `UserStats` carries the address only to admins.
 //!
+//! What the second test measures on mumble-server 1.6.1001 (`testenv/up.sh v16`):
+//! - `UserRemove` with `ban_certificate` alone writes an entry with the certificate, and only that
+//!   certificate is refused afterwards; the entry's address and prefix length are left unset by
+//!   the server and read back as arbitrary values;
+//! - `ban_ip` alone writes an entry with the address and no certificate;
+//! - a certificate-only ban of a person without a certificate is dropped: no entry, no kick.
+//!
 //! The test server may be shared with other test runs, so the run clears the list at the start and after
 //! every entry it writes.
 
@@ -20,8 +27,8 @@ use std::time::{Duration, SystemTime};
 
 use mumble_client_protocol::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
 use mumble_client_protocol::{
-    ClientIdentity, ConnectConfig, DisconnectReason, Event, ban, cert_hash, connect, permissions,
-    wire_mask,
+    ClientIdentity, ConnectConfig, DisconnectReason, Event, MumbleVersion, UserRemoveError, ban,
+    cert_hash, connect, permissions, proto, wire_mask,
 };
 use tokio::sync::mpsc::UnboundedReceiver;
 
@@ -31,6 +38,10 @@ fn v15() -> u16 {
         .ok()
         .and_then(|p| p.parse().ok())
         .unwrap_or(64738)
+}
+/// Port of the v16 server, four above the v15 one.
+fn v16() -> u16 {
+    v15() + 4
 }
 const WAIT: Duration = Duration::from_secs(10);
 
@@ -308,6 +319,158 @@ async fn kicks_with_a_reason_and_bans_with_the_chosen_length() {
     );
     assert_eq!(after[0].hash.as_deref(), Some(quick.hash.as_str()));
     assert_eq!(after[0].mask, 32, "the entry covers exactly that address");
+
+    admin.handle.send_ban_list(&[]).expect("clear");
+    admin.handle.flush().await.expect("flush");
+}
+
+fn on_v16(config: ConnectConfig) -> ConnectConfig {
+    ConnectConfig {
+        port: v16(),
+        ..config
+    }
+}
+
+fn ban_by(session: u32, certificate: bool, address: bool) -> proto::UserRemove {
+    proto::UserRemove {
+        session,
+        reason: Some("one method".to_owned()),
+        ban: Some(true),
+        ban_certificate: Some(certificate),
+        ban_ip: Some(address),
+        ..Default::default()
+    }
+}
+
+/// The list as the server holds it once it has handled everything sent before.
+async fn list_now(admin: &mut mumble_client_protocol::Connection) -> Vec<ban::Ban> {
+    admin.handle.flush().await.expect("flush");
+    admin.handle.query_ban_list().expect("query");
+    read_list(&mut admin.events).await
+}
+
+#[tokio::test]
+#[ignore = "needs the local test server (testenv/up.sh v16)"]
+async fn bans_by_certificate_or_address_alone_on_mumble_1_6() {
+    if std::env::var("MUMBLE_LIVE").is_ok_and(|v| v != "1") {
+        return;
+    }
+    let guest = identity("ban-method-guest");
+    let mut admin = connect(on_v16(config(
+        "SuperUser",
+        raw_identity("ban-method-admin"),
+        true,
+    )))
+    .await
+    .expect("SuperUser login");
+    assert!(
+        admin.handle.server_version() >= Some(MumbleVersion::new(1, 6, 0)),
+        "older servers ignore the two fields"
+    );
+    // The address entry below covers the address this test environment connects from, so the
+    // list is emptied at the start and after every entry.
+    admin.handle.send_ban_list(&[]).expect("clear");
+
+    let first = connect(on_v16(guest.config(false)))
+        .await
+        .expect("guest login");
+    let session = first
+        .handle
+        .with_state(|state| state.session)
+        .expect("session");
+    admin
+        .handle
+        .request_user_stats(session, false)
+        .expect("stats");
+    let address = read_stats(&mut admin.events)
+        .await
+        .address
+        .as_deref()
+        .and_then(ban::read_address)
+        .expect("address");
+
+    // A ban that names no method is refused before it is sent; the server would drop it.
+    assert_eq!(
+        admin.handle.send_user_remove(ban_by(session, false, false)),
+        Err(UserRemoveError::NoBanMethod)
+    );
+    assert!(list_now(&mut admin).await.is_empty());
+
+    // Certificate only: the entry carries the certificate.
+    admin
+        .handle
+        .send_user_remove(ban_by(session, true, false))
+        .expect("certificate ban");
+    let by_certificate = list_now(&mut admin).await;
+    assert_eq!(by_certificate.len(), 1, "one entry");
+    assert_eq!(by_certificate[0].hash.as_deref(), Some(guest.hash.as_str()));
+    // The address and prefix length of this entry are not checked: mumble-server 1.6.1001 never
+    // sets them for a certificate ban and answers with whatever its memory held. What counts is
+    // that the address is not banned, which the second login below shows.
+    assert!(
+        connect(on_v16(guest.config(false))).await.is_err(),
+        "the banned certificate cannot connect"
+    );
+    let other = connect(on_v16(config(
+        "ban-method-other",
+        raw_identity("ban-method-other"),
+        false,
+    )))
+    .await
+    .expect("another certificate from the same address still connects");
+    other.handle.disconnect();
+    admin.handle.send_ban_list(&[]).expect("clear");
+
+    // Address only: the entry carries exactly that address and no certificate.
+    let second = connect(on_v16(guest.config(false)))
+        .await
+        .expect("guest login after the unban");
+    let session = second
+        .handle
+        .with_state(|state| state.session)
+        .expect("session");
+    admin
+        .handle
+        .send_user_remove(ban_by(session, false, true))
+        .expect("address ban");
+    let by_address = list_now(&mut admin).await;
+    admin.handle.send_ban_list(&[]).expect("clear");
+    assert_eq!(by_address.len(), 1, "one entry");
+    assert!(
+        !by_address[0].bans_hash(),
+        "no certificate in an address ban"
+    );
+    assert_eq!(by_address[0].address, address);
+    assert_eq!(
+        wire_mask(address, by_address[0].mask),
+        128,
+        "that address only"
+    );
+
+    // A person without a certificate cannot be banned by certificate: the server drops the
+    // message, so there is no entry and the person stays connected.
+    let bare = connect(on_v16(ConnectConfig {
+        identity: None,
+        ..config("ban-method-bare", raw_identity("unused"), false)
+    }))
+    .await
+    .expect("login without a certificate");
+    let bare_session = bare
+        .handle
+        .with_state(|state| state.session)
+        .expect("session");
+    admin
+        .handle
+        .send_user_remove(ban_by(bare_session, true, false))
+        .expect("send");
+    assert!(list_now(&mut admin).await.is_empty(), "nothing was written");
+    assert!(
+        admin
+            .handle
+            .with_state(|state| state.users.contains_key(&bare_session)),
+        "the person was not removed"
+    );
+    assert!(bare.handle.is_connected());
 
     admin.handle.send_ban_list(&[]).expect("clear");
     admin.handle.flush().await.expect("flush");
