@@ -23,7 +23,7 @@ Licence: `MIT OR Apache-2.0`. Minimum Rust version: 1.90.
 
 ```toml
 [dependencies]
-mumble-client-protocol = "0.2"
+mumble-client-protocol = "0.3"
 tokio = { version = "1", features = ["full"] }
 ```
 

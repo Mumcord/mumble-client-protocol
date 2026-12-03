@@ -4,6 +4,8 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-03
+
 ### Added
 
 - Server-defined context-menu entries (context actions). An incoming `ContextActionModify` arrives as the new `Event::ContextAction` with a `ContextActionChange` (`Added { action, text, context }` or `Removed { action }`); a message without `operation` counts as `Added`, as on servers before Mumble 1.2.4, and one with an unknown `operation` is skipped. `action` and `text` are passed through unchanged. The context bits are `context_action::SERVER`, `CHANNEL` and `USER`. `Handle::send_context_action(action, target)` triggers an entry on a `ContextActionTarget` (`Server`, `Channel(id)` or `User(session)`) and sends only that target's field. The crate keeps no list of entries.
