@@ -173,14 +173,14 @@ pub enum Event {
     },
     /// A channel's groups and ACL entries, the answer to [`Handle::query_acl`]. Standard servers
     /// send it only to users with the Write permission; a refusal arrives as
-    /// [`Event::PermissionDenied`] with `permission == [`crate::permissions::WRITE`].
+    /// [`Event::PermissionDenied`] whose `permission` is [`crate::permissions::WRITE`].
     Acl(Box<proto::Acl>),
     /// Names for registered user ids (or ids for names), the answer to [`Handle::query_users`].
     /// Names are untrusted server input.
     UsersQueried(proto::QueryUsers),
     /// The server's ban list, the answer to [`Handle::query_ban_list`]. Standard servers send it
     /// only to users with the Ban permission in the root channel, so a refusal arrives as
-    /// [`Event::PermissionDenied`] with `permission == [`crate::permissions::BAN`]. Texts and
+    /// [`Event::PermissionDenied`] whose `permission` is [`crate::permissions::BAN`]. Texts and
     /// addresses are untrusted server input.
     BanList(Vec<crate::ban::Ban>),
     /// The server's registered accounts, the answer to [`Handle::query_user_list`] and every push

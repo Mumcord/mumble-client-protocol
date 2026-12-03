@@ -16,7 +16,7 @@ The client side of the [Mumble](https://www.mumble.info/) voice chat protocol in
 
 Licence: `MIT OR Apache-2.0`. Minimum Rust version: 1.90.
 
-> **Status: 0.2.** The interface may still change before 1.0; changes are listed in the
+> **Status: 0.3.** The interface may still change before 1.0; changes are listed in the
 > [changelog](CHANGELOG.md).
 
 ## Quick start
@@ -84,6 +84,15 @@ ones instead of being sent.
   carries encoded Opus frames, which the application encodes and decodes.
 - A user interface.
 - Server-side code.
+
+## Limits
+
+- The voice transport does not report its own connection quality to the server. The keep-alive
+  pings carry the UDP ping and the received packet counts only after the application hands them
+  over with `Handle::report_voice_link`; until then the pings report none.
+- Context actions (`Event::ContextAction`, `Handle::send_context_action`) are covered by unit tests
+  only. The local test servers have no Ice interface, so no server-defined entries can be
+  registered there for a live test.
 
 ## Rate limits and disconnecting
 
