@@ -16,6 +16,7 @@ use tokio::sync::{Notify, mpsc, oneshot, watch};
 use tokio_rustls::TlsConnector;
 use tokio_rustls::client::TlsStream;
 
+use crate::context_action::{self, ContextActionChange, ContextActionTarget};
 use crate::error::{
     CommandError, ConnectError, PermissionDenied, ProtocolError, RejectReason, UserRemoveError,
 };
@@ -198,6 +199,10 @@ pub enum Event {
     /// Connection figures of a person, the answer to [`Handle::request_user_stats`]. Which
     /// fields are set depends on the own permissions; text fields are untrusted.
     UserStats(Box<proto::UserStats>),
+    /// The server added or removed a context-menu entry for this connection (on request of a
+    /// server-side script; see [`crate::context_action`]). The crate keeps no list of entries.
+    /// `action` and `text` are untrusted server input and are passed through unchanged.
+    ContextAction(ContextActionChange),
     /// Final event; the handle stops working afterwards.
     Disconnected(DisconnectReason),
 }
@@ -1173,6 +1178,16 @@ impl Dispatcher {
                     });
                 }
             }
+            MessageType::ContextActionModify => {
+                let m: proto::ContextActionModify = decode("ContextActionModify", payload)?;
+                let operation = m.operation;
+                match context_action::from_message(m) {
+                    Some(change) => self.emit(Event::ContextAction(change)),
+                    None => {
+                        tracing::trace!(?operation, "ignoring unknown context action operation")
+                    }
+                }
+            }
             _ => tracing::trace!(?kind, "ignoring control message"),
         }
         Ok(Control::Continue)
@@ -1538,6 +1553,19 @@ impl Handle {
         Ok(self.send(Frame::from_message(MessageType::UserRemove, &m))?)
     }
 
+    /// Triggers a server-defined context action (see [`Event::ContextAction`]) on `target`. Sends
+    /// only the action and the one target given. Standard servers do not answer; the server's
+    /// script may reply with a text message. Not paced: the server does not rate-limit it, so a
+    /// client limits repeated clicks itself.
+    pub fn send_context_action(
+        &self,
+        action: &str,
+        target: ContextActionTarget,
+    ) -> Result<(), CommandError> {
+        let m = context_action::to_message(action, target);
+        self.send(Frame::from_message(MessageType::ContextAction, &m))
+    }
+
     /// Asks the server for its ban list; the answer arrives as [`Event::BanList`].
     /// Standard servers answer only users with the Ban permission in the root channel, so a
     /// refusal arrives as [`Event::PermissionDenied`].
@@ -1899,6 +1927,102 @@ mod tests {
         ));
         assert!(rx.try_recv().is_err(), "the query is only sent once");
         assert_eq!(events_rx.try_recv(), Ok(Event::Acl(Box::new(acl))));
+    }
+
+    #[test]
+    fn context_actions_arrive_as_events_and_are_sent_with_one_target() {
+        let (events, mut events_rx) = mpsc::unbounded_channel();
+        let shared = test_shared(ServerState::default());
+        let mut dispatcher = Dispatcher {
+            shared: shared.clone(),
+            events,
+            synced: true,
+        };
+        let add = proto::ContextActionModify {
+            action: "kick_afk".into(),
+            text: Some("Kick if idle".into()),
+            context: Some(context_action::USER),
+            operation: None,
+        };
+        let remove = proto::ContextActionModify {
+            operation: Some(proto::context_action_modify::Operation::Remove as i32),
+            ..add.clone()
+        };
+        let unknown = proto::ContextActionModify {
+            operation: Some(9),
+            ..add.clone()
+        };
+        for m in [&add, &unknown, &remove] {
+            assert!(matches!(
+                dispatcher.handle(Frame::from_message(MessageType::ContextActionModify, m)),
+                Control::Continue
+            ));
+        }
+        assert_eq!(
+            events_rx.try_recv(),
+            Ok(Event::ContextAction(ContextActionChange::Added {
+                action: "kick_afk".into(),
+                text: "Kick if idle".into(),
+                context: context_action::USER,
+            }))
+        );
+        // The unknown operation is skipped, the removal follows directly.
+        assert_eq!(
+            events_rx.try_recv(),
+            Ok(Event::ContextAction(ContextActionChange::Removed {
+                action: "kick_afk".into()
+            }))
+        );
+        assert!(events_rx.try_recv().is_err());
+
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        let handle = Handle { tx, shared };
+        // Field by field and on the wire: the other target field is really absent, not zero.
+        let cases: [(_, _, _, &[u8]); 3] = [
+            (ContextActionTarget::Server, None, None, &[0x1a, 1, b'k']),
+            (
+                ContextActionTarget::Channel(5),
+                None,
+                Some(5),
+                &[0x10, 5, 0x1a, 1, b'k'],
+            ),
+            (
+                ContextActionTarget::User(42),
+                Some(42),
+                None,
+                &[0x08, 42, 0x1a, 1, b'k'],
+            ),
+        ];
+        for (target, session, channel_id, wire) in cases {
+            handle.send_context_action("k", target).expect("queued");
+            let Ok(Outgoing::Frame(frame)) = rx.try_recv() else {
+                panic!("expected a frame");
+            };
+            assert_eq!(frame.kind, MessageType::ContextAction as u16);
+            assert_eq!(frame.payload.as_ref(), wire, "{target:?}");
+            let m = proto::ContextAction::decode(frame.payload).expect("decode");
+            assert_eq!(m.action, "k");
+            assert_eq!(
+                (m.session, m.channel_id),
+                (session, channel_id),
+                "{target:?}"
+            );
+        }
+        assert!(rx.try_recv().is_err(), "one frame per call");
+    }
+
+    #[test]
+    fn send_context_action_needs_a_connection() {
+        let (tx, _rx) = mpsc::unbounded_channel();
+        let handle = Handle {
+            tx,
+            shared: test_shared(ServerState::default()),
+        };
+        handle.shared.connected.store(false, Ordering::Release);
+        assert_eq!(
+            handle.send_context_action("a", ContextActionTarget::Server),
+            Err(CommandError::NotConnected)
+        );
     }
 
     #[test]

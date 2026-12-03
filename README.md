@@ -7,8 +7,8 @@ The client side of the [Mumble](https://www.mumble.info/) voice chat protocol in
 - **Server state:** the channel tree, connected users and server settings, kept up to date from
   the server's messages.
 - **Commands:** text messages, joining and managing channels, whisper and shout targets, channel
-  listening, ACL queries, kick and ban, the ban list, registered users, permission queries and
-  plugin data.
+  listening, ACL queries, kick and ban, the ban list, registered users, permission queries,
+  plugin data and server-defined context actions.
 - **Voice transport:** encrypted UDP (OCB2-AES128) in the legacy and the protobuf packet format,
   with automatic fallback to the TCP tunnel when UDP is blocked and recovery back to UDP.
 - **Server query:** version, user count and user limit through the UDP ping, without connecting.

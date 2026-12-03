@@ -6,6 +6,7 @@
 
 pub mod ban;
 pub mod client;
+pub mod context_action;
 pub mod error;
 pub mod framing;
 pub mod permissions;
@@ -26,6 +27,7 @@ pub use client::{
     PluginData, PluginTicket, SyncProgress, TextMessage, TextTarget, UdpPing, connect,
     connect_with_progress, connect_with_tap, set_client_release,
 };
+pub use context_action::{ContextActionChange, ContextActionTarget};
 pub use error::{
     CommandError, ConnectError, DenyKind, PermissionDenied, ProtocolError, RejectReason,
     UserRemoveError,
