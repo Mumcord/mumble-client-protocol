@@ -3,6 +3,8 @@
 //! `MUMBLE_LIVE=1 cargo test --test voice_live -- --ignored --test-threads=1`.
 //! The fallback tests put an in-process proxy in front of the server and cut its UDP leg.
 
+mod common;
+
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -27,14 +29,6 @@ fn port(offset: u16) -> u16 {
         + offset
 }
 const WAIT: Duration = Duration::from_secs(10);
-
-fn live() -> bool {
-    let on = std::env::var("MUMBLE_LIVE").is_ok_and(|v| v == "1");
-    if !on {
-        eprintln!("skipped: set MUMBLE_LIVE=1 and start testenv/up.sh v15 / v14");
-    }
-    on
-}
 
 fn identity() -> ClientIdentity {
     let generated =
@@ -443,7 +437,7 @@ async fn fallback(port: u16) {
 #[tokio::test]
 #[ignore = "needs testenv v15 and MUMBLE_LIVE=1"]
 async fn v15_udp_audio() {
-    if live() {
+    if common::live() {
         udp_audio(port(0)).await;
     }
 }
@@ -451,7 +445,7 @@ async fn v15_udp_audio() {
 #[tokio::test]
 #[ignore = "needs testenv v14 and MUMBLE_LIVE=1"]
 async fn v14_udp_audio() {
-    if live() {
+    if common::live() {
         udp_audio(port(1)).await;
     }
 }
@@ -459,7 +453,7 @@ async fn v14_udp_audio() {
 #[tokio::test]
 #[ignore = "needs testenv v15 and MUMBLE_LIVE=1"]
 async fn v15_listener() {
-    if live() {
+    if common::live() {
         listener(port(0)).await;
     }
 }
@@ -467,7 +461,7 @@ async fn v15_listener() {
 #[tokio::test]
 #[ignore = "needs testenv v14 and MUMBLE_LIVE=1"]
 async fn v14_listener() {
-    if live() {
+    if common::live() {
         listener(port(1)).await;
     }
 }
@@ -475,7 +469,7 @@ async fn v14_listener() {
 #[tokio::test]
 #[ignore = "needs testenv v15 and MUMBLE_LIVE=1"]
 async fn v15_whisper_and_shout() {
-    if live() {
+    if common::live() {
         whisper(port(0)).await;
     }
 }
@@ -483,7 +477,7 @@ async fn v15_whisper_and_shout() {
 #[tokio::test]
 #[ignore = "needs testenv v14 and MUMBLE_LIVE=1"]
 async fn v14_whisper_and_shout() {
-    if live() {
+    if common::live() {
         whisper(port(1)).await;
     }
 }
@@ -491,7 +485,7 @@ async fn v14_whisper_and_shout() {
 #[tokio::test]
 #[ignore = "needs testenv v15 and MUMBLE_LIVE=1"]
 async fn v15_fallback_to_tcp_and_back() {
-    if live() {
+    if common::live() {
         fallback(port(0)).await;
     }
 }
@@ -499,7 +493,7 @@ async fn v15_fallback_to_tcp_and_back() {
 #[tokio::test]
 #[ignore = "needs testenv v14 and MUMBLE_LIVE=1"]
 async fn v14_fallback_to_tcp_and_back() {
-    if live() {
+    if common::live() {
         fallback(port(1)).await;
     }
 }

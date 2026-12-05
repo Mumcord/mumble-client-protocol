@@ -3,6 +3,8 @@
 //! `MUMBLE_PORT_BASE` selects another testenv instance, as in `testenv/env.sh`:
 //! `cargo test --test live_drain -- --ignored`.
 
+mod common;
+
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -54,6 +56,9 @@ async fn login(prefix: &str) -> Connection {
 #[tokio::test]
 #[ignore = "needs testenv/up.sh v15"]
 async fn disconnect_right_after_sending_delivers_the_queue() {
+    if !common::live() {
+        return;
+    }
     let sender = login("drain-a").await;
     let mut receiver = login("drain-b").await;
     let sender_session = sender.handle.state().session.expect("session");

@@ -16,6 +16,8 @@
 //!
 //! The test server may be shared with other test runs, so the run starts and ends with an empty list.
 
+mod common;
+
 use std::net::IpAddr;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
@@ -116,7 +118,7 @@ fn entry(hash: Option<String>, address: IpAddr, mask: u32, reason: &str) -> ban:
 #[tokio::test]
 #[ignore = "needs the local test server (testenv/up.sh v15)"]
 async fn reads_edits_and_saves_the_ban_list() {
-    if std::env::var("MUMBLE_LIVE").is_ok_and(|v| v != "1") {
+    if !common::live() {
         return;
     }
     let banned = identity("ban-banned-certificate");
@@ -209,7 +211,7 @@ async fn reads_edits_and_saves_the_ban_list() {
 #[tokio::test]
 #[ignore = "needs the local test server (testenv/up.sh v15)"]
 async fn a_single_address_is_banned_only_for_that_address() {
-    if std::env::var("MUMBLE_LIVE").is_ok_and(|v| v != "1") {
+    if !common::live() {
         return;
     }
     let untouched = identity("mask-untouched");

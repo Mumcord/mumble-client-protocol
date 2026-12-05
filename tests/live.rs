@@ -1,8 +1,10 @@
 //! Integration tests against the local test servers from `testenv/` (never public servers).
 //! Start the matching server first, e.g. `testenv/up.sh v15`, then run
 //! `cargo test --test live -- --ignored --test-threads=1`.
-//! Note: the servers' default autoban (10 connections in 120 s) bans the host for 5 minutes, so
-//! running the suite several times in a row fails with "tls handshake eof" until it expires.
+//! The test servers have autoban switched off, so the suite can run any number of times in a row.
+//! Set `MUMBLE_LIVE=1`; without it the tests skip themselves.
+
+mod common;
 
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -267,18 +269,27 @@ async fn full_scenario(port: u16, server_stores_volume: bool) {
 #[tokio::test]
 #[ignore = "needs testenv/up.sh v15"]
 async fn v15_full_flow() {
+    if !common::live() {
+        return;
+    }
     full_scenario(port(0), true).await;
 }
 
 #[tokio::test]
 #[ignore = "needs testenv/up.sh v14"]
 async fn v14_full_flow() {
+    if !common::live() {
+        return;
+    }
     full_scenario(port(1), false).await;
 }
 
 #[tokio::test]
 #[ignore = "needs testenv/up.sh v13"]
 async fn v13_has_no_listening() {
+    if !common::live() {
+        return;
+    }
     let conn = login(port(2), "old").await;
     let version = conn.handle.server_version().expect("version");
     assert_eq!((version.major, version.minor), (1, 3));
@@ -293,6 +304,9 @@ async fn v13_has_no_listening() {
 #[tokio::test]
 #[ignore = "needs testenv/up.sh limit"]
 async fn listener_limit_is_a_typed_denial() {
+    if !common::live() {
+        return;
+    }
     let mut conn = login(port(3), "limited").await;
     let lobby = channel_id(&conn, "Lobby");
     conn.handle.listen(&[lobby]).expect("send");
@@ -314,6 +328,9 @@ async fn listener_limit_is_a_typed_denial() {
 #[tokio::test]
 #[ignore = "needs testenv/up.sh v15"]
 async fn rejected_certificate_reports_fingerprint() {
+    if !common::live() {
+        return;
+    }
     let seen = Arc::new(Mutex::new(None));
     let mut cfg = config(port(0), &unique("tofu"), false);
     let seen_in_cb = seen.clone();
@@ -351,18 +368,27 @@ async fn no_old_client_warning(port: u16) {
 #[tokio::test]
 #[ignore = "needs testenv/up.sh v15"]
 async fn v15_sees_client_version_before_authenticate() {
+    if !common::live() {
+        return;
+    }
     no_old_client_warning(port(0)).await;
 }
 
 #[tokio::test]
 #[ignore = "needs testenv/up.sh v14"]
 async fn v14_sees_client_version_before_authenticate() {
+    if !common::live() {
+        return;
+    }
     no_old_client_warning(port(1)).await;
 }
 
 #[tokio::test]
 #[ignore = "needs testenv/up.sh v15 with SUPERUSER_PASSWORD"]
 async fn acl_query_answers_admins_and_refuses_others() {
+    if !common::live() {
+        return;
+    }
     let mut admin = login_superuser(port(0)).await;
     // A temporary channel keeps the shared test server clean: murmur removes it once the last user
     // leaves, so the group and the ACL entry written here disappear with the test.

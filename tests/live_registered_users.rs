@@ -19,6 +19,8 @@
 //!
 //! The test server may be shared with other test runs, so the run removes every account it created.
 
+mod common;
+
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -204,7 +206,7 @@ async fn remove(admin: &mut Connection, names: &[&str]) {
 #[tokio::test]
 #[ignore = "needs the local test server (testenv/up.sh v15)"]
 async fn registers_renames_and_unregisters_an_account() {
-    if std::env::var("MUMBLE_LIVE").is_ok_and(|v| v != "1") {
+    if !common::live() {
         return;
     }
     let mut admin = connect_superuser("live-reg-admin").await;

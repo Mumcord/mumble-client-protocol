@@ -6,7 +6,7 @@ Thanks for helping.
 
 - Open an issue first for anything larger than a small fix, so the direction can be agreed.
 - Run `cargo fmt --all`, `cargo clippy --all-targets -- -D warnings`, `cargo test` and `cargo doc --no-deps`. CI runs the same checks.
-- Changes to the protocol handling should also pass the live tests against the local servers (see [testenv/README.md](testenv/README.md)). Never test against public or third-party Mumble servers.
+- Changes to the protocol handling should also pass the live tests against the local servers (see [testenv/README.md](testenv/README.md)). Never test against public or third-party Mumble servers. Live tests run only with `MUMBLE_LIVE=1` and `--ignored`; every live test file uses the same switch.
 - Keep changes small and focused, one logical change per commit, with a clear message ([Conventional Commits](https://www.conventionalcommits.org/) style: `feat:`, `fix:`, `docs:`).
 - New logic needs tests. A bug fix starts with a test that reproduces the bug.
 - Add a line under `[Unreleased]` in `CHANGELOG.md` for every user-visible change.

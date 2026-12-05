@@ -52,7 +52,7 @@ Two optional variables move the servers, for example when the default ports are 
 
 | Variable | Meaning |
 |---|---|
-| `MUMBLE_LIVE=1` | Runs the live tests when they are selected with `--ignored`. |
+| `MUMBLE_LIVE=1` | Runs the live tests when they are selected with `--ignored`. Any other value, or none, makes every live test skip itself. |
 | `MUMBLE_PORT_BASE` | Port of the `v15` server, as above. |
 | `MUMBLE_TESTENV_DIR` | Directory with the `.env` file (default: this directory). |
 | `MUMBLE_TEST_SERVER_PASSWORD` | Server password, if the servers have one. |
