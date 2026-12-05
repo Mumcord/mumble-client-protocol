@@ -411,6 +411,7 @@ async fn connect_inner(
     let tcp = TcpStream::connect(addrs.as_slice()).await?;
     // Small control messages (and tunnelled voice) must not wait for Nagle.
     tcp.set_nodelay(true)?;
+    crate::qos::mark_control(&tcp, tcp.peer_addr()?);
     let mut stream = match TlsConnector::from(tls_config)
         .connect(server_name, tcp)
         .await
