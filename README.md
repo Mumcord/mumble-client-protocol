@@ -118,6 +118,10 @@ testenv/up.sh
 MUMBLE_LIVE=1 cargo test --tests -- --ignored --test-threads=1
 ```
 
+Every live test is `#[ignore]`d and also checks `MUMBLE_LIVE`: it runs only when the variable is
+exactly `1`; with any other value, or none, it skips itself. The test servers have autoban off, so
+the suite can be repeated freely.
+
 ## Support
 
 Best effort. Issues and pull requests are read, but there is no guaranteed response time.

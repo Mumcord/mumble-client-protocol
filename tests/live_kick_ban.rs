@@ -22,6 +22,8 @@
 //! The test server may be shared with other test runs, so the run clears the list at the start and after
 //! every entry it writes.
 
+mod common;
+
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
@@ -174,7 +176,7 @@ async fn read_stats(
 #[tokio::test]
 #[ignore = "needs the local test server (testenv/up.sh v15)"]
 async fn kicks_with_a_reason_and_bans_with_the_chosen_length() {
-    if std::env::var("MUMBLE_LIVE").is_ok_and(|v| v != "1") {
+    if !common::live() {
         return;
     }
     let guest = identity("kick-ban-guest");
@@ -352,7 +354,7 @@ async fn list_now(admin: &mut mumble_client_protocol::Connection) -> Vec<ban::Ba
 #[tokio::test]
 #[ignore = "needs the local test server (testenv/up.sh v16)"]
 async fn bans_by_certificate_or_address_alone_on_mumble_1_6() {
-    if std::env::var("MUMBLE_LIVE").is_ok_and(|v| v != "1") {
+    if !common::live() {
         return;
     }
     let guest = identity("ban-method-guest");
