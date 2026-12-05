@@ -67,6 +67,27 @@ jobs:
       - name: Build everything
         run: cargo check --all-targets
 
+  mobile:
+    name: Mobile targets (${{ matrix.target }})
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [aarch64-apple-ios]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          targets: ${{ matrix.target }}
+          components: clippy
+
+      # Mumcord builds this crate for iOS, where socket2 offers fewer socket options.
+      - name: Clippy
+        run: cargo clippy --target ${{ matrix.target }} --all-targets -- -D warnings
+
   deny:
     name: Dependency checks
     runs-on: ubuntu-latest
