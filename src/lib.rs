@@ -3,6 +3,18 @@
 //! The control channel ([`connect`]) gives a [`Handle`] for commands and a stream of [`Event`]s.
 //! The voice transport plugs in via [`Event::CryptSetup`] / [`Handle::send_crypt_setup`] for UDP
 //! crypto and [`Event::UdpTunnel`] / [`Handle::send_tunnel`] for TCP-tunnelled voice.
+//!
+//! The ban-list conversions are `ban::from_message` / `ban::to_message`, the context-action ones
+//! `context_action::from_message` / `context_action::to_message`; neither pair is re-exported at
+//! the crate root.
+//!
+//! # Limits
+//!
+//! - The voice transport never reports its own connection quality to the server. The keep-alive
+//!   pings carry the UDP ping and the received packet counts only after the application hands them
+//!   over with [`Handle::report_voice_link`].
+//! - Context actions are covered by unit tests only: the local test servers have no Ice
+//!   interface, so no server-defined entries can be registered there for a live test.
 
 pub mod ban;
 pub mod client;
@@ -19,9 +31,7 @@ pub mod tls;
 pub mod version;
 pub mod voice;
 
-pub use ban::{
-    ADDRESS_LEN, Ban, format_start, from_message, parse_iso, query_message, to_message, wire_mask,
-};
+pub use ban::{ADDRESS_LEN, Ban, format_start, parse_iso, query_message, wire_mask};
 pub use client::{
     ConnectConfig, Connection, DisconnectReason, Event, Handle, LowOutcome, PLUGIN_DATA_MAX,
     PluginData, PluginTicket, SyncProgress, TextMessage, TextTarget, UdpPing, connect,

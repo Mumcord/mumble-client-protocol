@@ -4,6 +4,15 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** the ban-list helpers `from_message` and `to_message` are no longer re-exported at the crate root, where they were easy to confuse with the functions of the same names in `context_action`. Migration: call `mumble_client_protocol::ban::from_message` / `ban::to_message` (or `use mumble_client_protocol::ban;`). The other ban helpers (`query_message`, `parse_iso`, `format_start`, `wire_mask`, `ADDRESS_LEN`, `Ban`) stay at the root.
+
+### Documentation
+
+- The crate docs now state the limits: the voice transport never reports its own connection quality (call `Handle::report_voice_link`), and context actions have unit tests only, no live test.
+- The live tests use one switch: they run only with `MUMBLE_LIVE=1`; before, `live.rs` and `live_drain.rs` ignored it and the other files treated an unset variable as on. Documented in the README, `CONTRIBUTING.md` and `testenv/README.md`. The wrong autoban warning in `tests/live.rs` is removed (the test servers have it off).
+
 ## [0.3.0] - 2026-12-03
 
 ### Added
