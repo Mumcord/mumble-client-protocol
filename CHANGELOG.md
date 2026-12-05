@@ -4,6 +4,10 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Fixed
+
+- Voice is now marked as real-time traffic, as the original Mumble client does, so routers, Wi-Fi access points and the operating system can send it ahead of large downloads. The UDP voice socket gets DSCP EF (`IP_TOS`/`IPV6_TCLASS` 0xB8; on macOS also the voice service type `NET_SERVICE_TYPE_VO`, on Windows a qWAVE `QOSTrafficTypeVoice` flow instead, because Windows ignores `IP_TOS` from applications). The TLS control channel, which carries voice when UDP is blocked, gets DSCP CS5 (0xA0) on Linux and macOS. A refused marking is logged once and the connection keeps working unmarked.
+
 ## [0.3.0] - 2026-12-03
 
 ### Added

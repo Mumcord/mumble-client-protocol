@@ -202,6 +202,7 @@ impl VoiceTransport {
         };
         let socket = UdpSocket::bind(local).await?;
         socket.connect(server).await?;
+        let marking = crate::qos::mark_voice(&socket, server);
 
         let now = Instant::now();
         let link = Link::new(now);
@@ -218,6 +219,7 @@ impl VoiceTransport {
             format: Format::for_server(handle.server_version()),
             handle,
             socket,
+            _marking: marking,
             crypt,
             applied,
             link,
@@ -305,6 +307,8 @@ fn apply_full_key(
 struct Worker {
     handle: Handle,
     socket: UdpSocket,
+    /// Keeps the socket marked as voice traffic for as long as it is used.
+    _marking: crate::qos::VoiceMarking,
     format: Format,
     crypt: CryptState,
     applied: Option<KeyMaterial>,
