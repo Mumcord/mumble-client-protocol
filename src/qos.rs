@@ -68,7 +68,33 @@ fn set_tos(socket: socket2::SockRef<'_>, server: SocketAddr, tos: u32) -> io::Re
     if server.is_ipv4() {
         socket.set_tos_v4(tos)
     } else {
-        socket.set_tclass_v6(tos)
+        set_tclass_v6(&socket, tos)
+    }
+}
+
+/// socket2 only offers `set_tclass_v6` on some Unix systems (not iOS, for one), so set
+/// `IPV6_TCLASS` directly; every Unix the crate builds for defines it.
+#[cfg(not(windows))]
+fn set_tclass_v6(socket: &socket2::SockRef<'_>, tclass: u32) -> io::Result<()> {
+    use std::os::fd::AsRawFd;
+
+    let value = libc::c_int::try_from(tclass)
+        .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "traffic class out of range"))?;
+    // SAFETY: the descriptor is a live socket borrowed for the call, and the option value is a
+    // c_int whose size is passed alongside it.
+    let rc = unsafe {
+        libc::setsockopt(
+            socket.as_raw_fd(),
+            libc::IPPROTO_IPV6,
+            libc::IPV6_TCLASS,
+            (&raw const value).cast(),
+            size_of::<libc::c_int>() as libc::socklen_t,
+        )
+    };
+    if rc == 0 {
+        Ok(())
+    } else {
+        Err(io::Error::last_os_error())
     }
 }
 
@@ -214,10 +240,25 @@ mod tests {
             return;
         };
         let _marking = mark_voice(&socket, server);
-        assert_eq!(
-            SockRef::from(&socket).tclass_v6().expect("IPV6_TCLASS"),
-            VOICE_TOS
-        );
+        assert_eq!(tclass_v6(&socket), VOICE_TOS);
+    }
+
+    /// Reads `IPV6_TCLASS` directly, as `set_tclass_v6` writes it (socket2 lacks it on iOS).
+    fn tclass_v6(socket: &impl std::os::fd::AsRawFd) -> u32 {
+        let mut value: libc::c_int = -1;
+        let mut len = size_of::<libc::c_int>() as libc::socklen_t;
+        // SAFETY: a live socket, and a c_int buffer whose size is passed alongside it.
+        let rc = unsafe {
+            libc::getsockopt(
+                socket.as_raw_fd(),
+                libc::IPPROTO_IPV6,
+                libc::IPV6_TCLASS,
+                (&raw mut value).cast(),
+                &raw mut len,
+            )
+        };
+        assert_eq!(rc, 0, "IPV6_TCLASS: {}", std::io::Error::last_os_error());
+        u32::try_from(value).expect("traffic class")
     }
 
     #[tokio::test]
