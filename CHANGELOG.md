@@ -4,6 +4,8 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-05
+
 ### Fixed
 
 - The crate builds for iOS again. 0.4.0 set the IPv6 traffic class through a socket2 function that does not exist on iOS; it is now set directly.
