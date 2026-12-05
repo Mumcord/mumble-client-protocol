@@ -38,12 +38,11 @@ base64 = "0.23"
 thiserror = "2"
 tracing = "0.1"
 
-# Socket options that mark voice as real-time traffic (DSCP); `all` exposes IPV6_TCLASS.
+# Socket options that mark voice as real-time traffic (DSCP). libc sets IPV6_TCLASS directly,
+# because socket2 does not offer it on every Unix (iOS); on macOS it also sets the service type.
 [target.'cfg(unix)'.dependencies]
-socket2 = { version = "0.6", features = ["all"] }
-
-[target.'cfg(target_os = "macos")'.dependencies]
 libc = "0.2"
+socket2 = { version = "0.6", features = ["all"] }
 
 # qWAVE: Windows ignores IP_TOS from applications, so voice is marked through a QoS flow.
 [target.'cfg(windows)'.dependencies]
