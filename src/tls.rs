@@ -224,6 +224,11 @@ pub(crate) fn client_config(
     identity: Option<ClientIdentity>,
     decide: CertVerifier,
 ) -> Result<(Arc<ClientConfig>, SeenCert), rustls::Error> {
+    // rustls 0.23.48 deprecates the ring provider because it has no post-quantum key exchange, and
+    // points to aws-lc-rs. Mumcord stays on ring (no C toolchain, smaller builds), and the Mumble
+    // control channel needs no post-quantum groups. ring's `default_provider` is the only public way
+    // to get the provider: its random source and key provider types are private.
+    #[allow(deprecated)]
     let provider = Arc::new(rustls::crypto::ring::default_provider());
     let verifier = Arc::new(Verifier {
         decide: CertVerifierDebug(decide),
