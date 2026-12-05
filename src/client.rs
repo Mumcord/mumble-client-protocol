@@ -411,6 +411,11 @@ async fn connect_inner(
     let tcp = TcpStream::connect(addrs.as_slice()).await?;
     // Small control messages (and tunnelled voice) must not wait for Nagle.
     tcp.set_nodelay(true)?;
+    // Marking is best effort: without the peer address (e.g. the peer already reset)
+    // skip it and let the TLS handshake report the real problem.
+    if let Ok(peer) = tcp.peer_addr() {
+        crate::qos::mark_control(&tcp, peer);
+    }
     let mut stream = match TlsConnector::from(tls_config)
         .connect(server_name, tcp)
         .await

@@ -22,6 +22,7 @@ pub mod context_action;
 pub mod error;
 pub mod framing;
 pub mod permissions;
+mod qos;
 pub mod query;
 mod ratelimit;
 pub mod registered;
