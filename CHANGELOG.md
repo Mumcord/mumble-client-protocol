@@ -4,6 +4,8 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-05
+
 ### Changed
 
 - **Breaking:** the ban-list helpers `from_message` and `to_message` are no longer re-exported at the crate root, where they were easy to confuse with the functions of the same names in `context_action`. Migration: call `mumble_client_protocol::ban::from_message` / `ban::to_message` (or `use mumble_client_protocol::ban;`). The other ban helpers (`query_message`, `parse_iso`, `format_start`, `wire_mask`, `ADDRESS_LEN`, `Ban`) stay at the root.
