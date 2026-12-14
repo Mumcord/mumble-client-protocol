@@ -129,8 +129,8 @@ fn hex(bytes: &[u8]) -> String {
 }
 
 fn sha256(data: &[u8]) -> Vec<u8> {
-    // SHA-256 via the ring provider rustls already ships with, to avoid another hash crate.
-    let suite = rustls::crypto::ring::cipher_suite::TLS13_AES_128_GCM_SHA256;
+    // SHA-256 via the provider rustls already ships with, to avoid another hash crate.
+    let suite = rustls::crypto::aws_lc_rs::cipher_suite::TLS13_AES_128_GCM_SHA256;
     match suite.tls13() {
         Some(tls13) => tls13.common.hash_provider.hash(data).as_ref().to_vec(),
         None => unreachable!("TLS13_AES_128_GCM_SHA256 is a TLS 1.3 suite"),
@@ -224,12 +224,9 @@ pub(crate) fn client_config(
     identity: Option<ClientIdentity>,
     decide: CertVerifier,
 ) -> Result<(Arc<ClientConfig>, SeenCert), rustls::Error> {
-    // rustls 0.23.48 deprecates the ring provider because it has no post-quantum key exchange, and
-    // points to aws-lc-rs. Mumcord stays on ring (no C toolchain, smaller builds), and the Mumble
-    // control channel needs no post-quantum groups. ring's `default_provider` is the only public way
-    // to get the provider: its random source and key provider types are private.
-    #[allow(deprecated)]
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    // Offers the post-quantum key exchange X25519MLKEM768 next to the classical ones, so servers
+    // without it (OpenSSL before 3.5) keep working.
+    let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
     let verifier = Arc::new(Verifier {
         decide: CertVerifierDebug(decide),
         provider: provider.clone(),
@@ -274,5 +271,63 @@ mod tests {
         let pem = pem(der.as_ref());
         assert!(pem.starts_with("-----BEGIN CERTIFICATE-----\n"));
         assert!(pem.ends_with("-----END CERTIFICATE-----\n"));
+    }
+
+    /// Completes a TLS handshake in memory and returns the key exchange both sides agreed on.
+    fn negotiated_group(server: CryptoProvider) -> rustls::NamedGroup {
+        let generated =
+            rcgen::generate_simple_self_signed(vec!["localhost".to_owned()]).expect("cert");
+        let server_config = rustls::ServerConfig::builder_with_provider(Arc::new(server))
+            .with_safe_default_protocol_versions()
+            .expect("versions")
+            .with_no_client_auth()
+            .with_single_cert(
+                vec![CertificateDer::clone(generated.cert.der())],
+                PrivateKeyDer::Pkcs8(generated.signing_key.serialize_der().into()),
+            )
+            .expect("server config");
+        let (client_config, _) = client_config(None, Arc::new(|_| true)).expect("client config");
+        let mut client = rustls::ClientConnection::new(
+            client_config,
+            "localhost".try_into().expect("server name"),
+        )
+        .expect("client");
+        let mut server = rustls::ServerConnection::new(Arc::new(server_config)).expect("server");
+        while client.is_handshaking() || server.is_handshaking() {
+            let mut wire = Vec::new();
+            client.write_tls(&mut wire).expect("client write");
+            let mut rest = wire.as_slice();
+            while !rest.is_empty() {
+                server.read_tls(&mut rest).expect("server read");
+                server.process_new_packets().expect("server handshake");
+            }
+            let mut wire = Vec::new();
+            server.write_tls(&mut wire).expect("server write");
+            let mut rest = wire.as_slice();
+            while !rest.is_empty() {
+                client.read_tls(&mut rest).expect("client read");
+                client.process_new_packets().expect("client handshake");
+            }
+        }
+        client
+            .negotiated_key_exchange_group()
+            .expect("key exchange")
+            .name()
+    }
+
+    #[test]
+    fn uses_post_quantum_key_exchange_when_the_server_has_it() {
+        assert_eq!(
+            negotiated_group(rustls::crypto::aws_lc_rs::default_provider()),
+            rustls::NamedGroup::X25519MLKEM768
+        );
+    }
+
+    #[test]
+    fn falls_back_to_classical_key_exchange_with_older_servers() {
+        // ring has no post-quantum key exchange, like OpenSSL before 3.5.
+        #[allow(deprecated)]
+        let older = rustls::crypto::ring::default_provider();
+        assert_ne!(negotiated_group(older), rustls::NamedGroup::X25519MLKEM768);
     }
 }
