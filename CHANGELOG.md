@@ -4,6 +4,8 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-14
+
 ### Changed
 
 - **Breaking (build):** the TLS connection uses aws-lc-rs instead of ring, the crypto library rustls now recommends. It needs a C compiler on every platform, and some targets also need CMake. The API is unchanged.
