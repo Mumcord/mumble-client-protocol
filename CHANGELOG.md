@@ -4,6 +4,14 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking (build):** the TLS connection uses aws-lc-rs instead of ring, the crypto library rustls now recommends. It needs a C compiler on every platform, and some targets also need CMake. The API is unchanged.
+
+### Security
+
+- The control channel offers the post-quantum key exchange X25519MLKEM768 and uses it when the server supports it (OpenSSL 3.5 or newer). Older servers keep working with the classical key exchanges. The key of the encrypted voice channel is sent over this connection, so it benefits as well.
+
 ## [0.4.1] - 2026-12-05
 
 ### Fixed
